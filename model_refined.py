@@ -26,6 +26,18 @@ def get_batch(data, batch_size, block_size, device="cpu", generator=None):
     return x, y
 
 
+class RMSNorm(nn.Module):
+    def __init__(self, dim, eps=1e-6):
+        super().__init__()
+        self.eps = eps
+        self.weight = nn.Parameter(torch.ones(dim))
+
+    def forward(self, x):
+        norm = x.pow(2).mean(-1, keepdim=True)
+        x = x * torch.rsqrt(norm + self.eps)
+        return self.weight * x
+
+
 class CausalSelfAttention(nn.Module):
     def __init__(self, config):
         super().__init__()
@@ -62,25 +74,27 @@ class CausalSelfAttention(nn.Module):
         return self.resid_dropout(self.c_proj(out))
 
 
-class MLP(nn.Module):
+class SwiGLU(nn.Module):
     def __init__(self, config):
         super().__init__()
-        self.c_fc = nn.Linear(config.n_embd, 4 * config.n_embd)
-        self.gelu = nn.GELU(approximate="tanh")
-        self.c_proj = nn.Linear(4 * config.n_embd, config.n_embd)
+        hidden_dim = 640
+        self.w_gate = nn.Linear(config.n_embd, hidden_dim, bias=False)
+        self.w_val = nn.Linear(config.n_embd, hidden_dim, bias=False)
+        self.w_out = nn.Linear(hidden_dim, config.n_embd, bias=False)
         self.dropout = nn.Dropout(config.dropout)
 
     def forward(self, x):
-        return self.dropout(self.c_proj(self.gelu(self.c_fc(x))))
+        gated = F.silu(self.w_gate(x)) * self.w_val(x)
+        return self.dropout(self.w_out(gated))
 
 
 class Block(nn.Module):
     def __init__(self, config):
         super().__init__()
-        self.ln_1 = nn.LayerNorm(config.n_embd, eps=1e-5)
+        self.ln_1 = RMSNorm(config.n_embd)
         self.attn = CausalSelfAttention(config)
-        self.ln_2 = nn.LayerNorm(config.n_embd, eps=1e-5)
-        self.mlp = MLP(config)
+        self.ln_2 = RMSNorm(config.n_embd)
+        self.mlp = SwiGLU(config)
 
     def forward(self, x):
         """Transformer block."""
@@ -97,13 +111,13 @@ class GPT(nn.Module):
         self.wpe = nn.Embedding(config.block_size, config.n_embd)
         self.drop = nn.Dropout(config.dropout)
         self.blocks = nn.ModuleList([Block(config) for _ in range(config.n_layer)])
-        self.ln_f = nn.LayerNorm(config.n_embd, eps=1e-5)
+        self.ln_f = RMSNorm(config.n_embd)
         # Unembedding: map each embedding to scores for the vocabulary.
         self.lm_head = nn.Linear(config.n_embd, config.vocab_size, bias=False)
         self.apply(self._init_weights)
         self.lm_head.weight = self.wte.weight
         for name, parameter in self.named_parameters():
-            if name.endswith("c_proj.weight"):
+            if name.endswith("c_proj.weight") or name.endswith("w_out.weight"):
                 nn.init.normal_(parameter, mean=0.0, std=0.02 / math.sqrt(2 * config.n_layer))
 
     @staticmethod
