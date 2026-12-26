@@ -16,7 +16,7 @@ Complete this table after training the baseline model (Problem 2). Include the s
 
 | Model | Validation PPL ↓ | Test PPL ↓ | Parameters |
 | :--- | ---: | ---: | ---: |
-| Baseline (Problem 2) | [TODO] | [TODO] | [TODO] |
+| Baseline (Problem 2) | 8.1819 | 8.0597 | 4,902,400 |
 
 **Report:** [Final report PDF](report/final_report.pdf) (create the `report/` directory yourself).
 
@@ -133,8 +133,13 @@ Keep the optional model within 5M parameters and use the same dataset and evalua
 
 | Method / change (optional) | Validation PPL ↓ | Parameters |
 | :--- | ---: | ---: |
-| Baseline (Problem 2) | [TODO] | [TODO] |
-| Your experiment | [TODO] | [TODO] |
+| Baseline (Problem 2) | 8.1819 | 4,902,400 |
+| Refinement(Pre-LN & final LayerNorm) | 6.8495 | 4,902,912 |
+| Refinement_mark2(Pre-LN & RMSNorm & SwiGLU (hidden_dim=640)) | 5.9793 | 4,695,296 |
+| Refinement_mark3(Pre-LN & RMSNorm & SwiGLU & Muon) | 9.8715 | 4,695,296 |
+| Refinement_mark3_version2(Pre-LN & RMSNorm & SwiGLU & Muon(lr_scale &  ns_steps=3)) | 10.4149 | 4,999,424 |
+| Refinement_mark4(Pre-LN & RMSNorm & SwiGLU (hidden_dim=706, AdamW)) | 5.9621 | 4,999,424 |
+
 
 Add rows as needed if you attempt this problem; otherwise, you may omit this table. Make a separate, meaningful commit for each improvement or experiment, and push your changes to GitHub as you work.
 
